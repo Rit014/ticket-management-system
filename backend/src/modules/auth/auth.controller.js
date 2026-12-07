@@ -1,0 +1,260 @@
+import crypto from "crypto";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import User from "../users/user.model.js";
+import RefreshToken from "./refreshTokenModel.js";
+import {
+  registerSchema,
+  loginSchema,
+  verifyOtpSchema,
+  resendOtpSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from "./auth.validation.js";
+import { sendOtp, verifyOtp } from "./otp.service.js";
+
+const hashToken = (t) => crypto.createHash("sha256").update(t).digest("hex");
+const DAYS = Number(process.env.REFRESH_TOKEN_DAYS || 7);
+
+const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/api/v1/auth",
+};
+
+const createSession = async (user, req, res) => {
+  const accessToken = jwt.sign(
+    { sub: user._id.toString(), role: user.role },
+    process.env.JWT_ACCESS_SECRET,
+    { expiresIn: process.env.ACCESS_TOKEN_EXPIRES || "15m" },
+  );
+
+  const refreshToken = crypto.randomBytes(48).toString("hex");
+  await RefreshToken.create({
+    user: user._id,
+    tokenHash: hashToken(refreshToken),
+    expiresAt: new Date(Date.now() + DAYS * 24 * 60 * 60 * 1000),
+    userAgent: req.get("user-agent"),
+    ip: req.ip,
+  });
+
+  res.cookie("refreshToken", refreshToken, {
+    ...cookieOptions,
+    maxAge: DAYS * 24 * 60 * 60 * 1000,
+  });
+
+  return accessToken;
+};
+
+const publicUser = (user) => ({
+  id: user._id,
+  fullName: user.fullName,
+  email: user.email,
+  role: user.role,
+});
+
+export const register = async (req, res) => {
+  const parsed = registerSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Validation failed",
+      errors: parsed.error.issues.map((i) => ({
+        field: i.path.join("."),
+        message: i.message,
+      })),
+    });
+  }
+
+  const { fullName, email, mobile, password } = parsed.data;
+
+  const existing = await User.findOne({ $or: [{ email }, { mobile }] });
+  if (existing) {
+    return res.status(409).json({
+      success: false,
+      message: "Email or mobile already registered",
+    });
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  const user = await User.create({ fullName, email, mobile, passwordHash });
+
+  let message = "Registered. A verification code was sent to your email.";
+  try {
+    const sent = await sendOtp(user, "email", "verify");
+    if (!sent.ok) message = "Registered. Request a new email code to verify.";
+  } catch (err) {
+    sendOtp(user, "email", "verify").catch((err) =>
+      console.error("Email OTP failed:", err.message),
+    );
+    const message =
+      "Registered. A verification code is being sent to your email.";
+  }
+
+  res.status(201).json({
+    success: true,
+    message,
+    data: {
+      id: user._id,
+      fullName: user.fullName,
+      email: user.email,
+      status: user.status,
+    },
+  });
+};
+
+export const verifyEmailOtp = async (req, res) => {
+  const parsed = verifyOtpSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Validation failed" });
+  }
+  const { email, otp } = parsed.data;
+
+  const user = await User.findOne({ email });
+  if (!user) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Invalid or expired code" });
+  }
+  if (user.isEmailVerified) {
+    return res.json({ success: true, message: "Email already verified" });
+  }
+
+  const result = await verifyOtp(user, "email", "verify", otp);
+  if (!result.ok) {
+    return res.status(result.status).json({
+      success: false,
+      message: result.message,
+      attemptsLeft: result.attemptsLeft,
+    });
+  }
+
+  user.isEmailVerified = true;
+  if (user.isMobileVerified) user.status = "active";
+  await user.save();
+
+  res.json({
+    success: true,
+    message: "Email verified",
+    data: {
+      isEmailVerified: user.isEmailVerified,
+      isMobileVerified: user.isMobileVerified,
+    },
+  });
+};
+
+export const resendOtp = async (req, res) => {
+  const parsed = resendOtpSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Validation failed" });
+  }
+  const { email, channel } = parsed.data;
+
+  const generic = {
+    success: true,
+    message: "If the account needs it, a new code was sent.",
+  };
+
+  const user = await User.findOne({ email });
+  if (!user || user.isEmailVerified) return res.json(generic);
+
+  const result = await sendOtp(user, channel, "verify");
+  if (!result.ok) {
+    return res
+      .status(result.status)
+      .json({ success: false, message: result.message });
+  }
+  res.json(generic);
+};
+
+export const login = async (req, res) => {
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Validation failed" });
+  }
+  const { identifier, password } = parsed.data;
+
+  const query = identifier.includes("@")
+    ? { email: identifier.toLowerCase() }
+    : { mobile: identifier };
+
+  const user = await User.findOne(query).select("+passwordHash");
+  const ok = user && (await bcrypt.compare(password, user.passwordHash));
+  if (!ok) {
+    return res
+      .status(401)
+      .json({ success: false, message: "Invalid credentials" });
+  }
+  if (user.status === "blocked") {
+    return res
+      .status(403)
+      .json({ success: false, message: "Account is blocked" });
+  }
+
+  const accessToken = await createSession(user, req, res);
+  res.json({ success: true, data: { accessToken, user: publicUser(user) } });
+};
+
+export const refresh = async (req, res) => {
+  const token = req.cookies?.refreshToken;
+  if (!token) {
+    return res
+      .status(401)
+      .json({ success: false, message: "No refresh token" });
+  }
+
+  const stored = await RefreshToken.findOne({ tokenHash: hashToken(token) });
+  if (!stored) {
+    return res.status(401).json({ success: false, message: "Invalid session" });
+  }
+
+  if (stored.revokedAt) {
+    await RefreshToken.updateMany(
+      { user: stored.user, revokedAt: null },
+      { revokedAt: new Date() },
+    );
+    return res.status(401).json({ success: false, message: "Session revoked" });
+  }
+
+  if (stored.expiresAt < new Date()) {
+    return res.status(401).json({ success: false, message: "Session expired" });
+  }
+
+  const user = await User.findById(stored.user);
+  if (!user || user.status === "blocked") {
+    return res.status(401).json({ success: false, message: "Invalid session" });
+  }
+
+  stored.revokedAt = new Date();
+  await stored.save();
+
+  const accessToken = await createSession(user, req, res);
+  res.json({ success: true, data: { accessToken, user: publicUser(user) } });
+};
+
+export const logout = async (req, res) => {
+  const token = req.cookies?.refreshToken;
+  if (token) {
+    await RefreshToken.updateOne(
+      { tokenHash: hashToken(token), revokedAt: null },
+      { revokedAt: new Date() },
+    );
+  }
+  res.clearCookie("refreshToken", cookieOptions);
+  res.json({ success: true, message: "Logged out" });
+};
+
+export const me = async (req, res) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: "User not found" });
+  }
+  res.json({ success: true, data: publicUser(user) });
+};
