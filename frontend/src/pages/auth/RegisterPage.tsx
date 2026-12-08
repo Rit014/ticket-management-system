@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { useRegisterMutation } from "../../features/auth/authApi";
 import { Link, useNavigate } from "react-router-dom";
+import { useRegisterMutation } from "../../features/auth/authApi";
+import AuthLayout from "../../layouts/AuthLayout";
+import PasswordInput from "../../components/PasswordInput";
+import { COMPANY } from "../../config/company";
 
 interface ApiError {
   data?: {
@@ -18,12 +21,26 @@ const empty = {
   confirmPassword: "",
 };
 
+const inputClass =
+  "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
+
+const textFields = [
+  { name: "fullName", label: "Full name", type: "text", auto: "name" },
+  { name: "email", label: "Email", type: "email", auto: "email" },
+  { name: "mobile", label: "Mobile (e.g. +919876543210)", type: "tel", auto: "tel" },
+] as const;
+
+const passwordFields = [
+  { name: "password", label: "Password" },
+  { name: "confirmPassword", label: "Confirm password" },
+] as const;
+
 export default function RegisterPage() {
+  const navigate = useNavigate();
   const [form, setForm] = useState(empty);
-  const [register, { isLoading, isSuccess }] = useRegisterMutation();
+  const [register, { isLoading }] = useRegisterMutation();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
-  const navigate = useNavigate();
 
   const onChange = (e: ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -36,7 +53,6 @@ export default function RegisterPage() {
     try {
       const email = form.email;
       await register(form).unwrap();
-      console.log(form)
       setForm(empty);
       sessionStorage.setItem("pendingEmail", email);
       navigate("/verify-email", { state: { email } });
@@ -52,54 +68,31 @@ export default function RegisterPage() {
     }
   };
 
-  const fields = [
-    { name: "fullName", label: "Full name", type: "text" },
-    { name: "email", label: "Email", type: "email" },
-    { name: "mobile", label: "Mobile (e.g. +919876543210)", type: "tel" },
-    { name: "password", label: "Password", type: "password" },
-    { name: "confirmPassword", label: "Confirm password", type: "password" },
-  ] as const;
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-page p-4">
-      <form
-        onSubmit={onSubmit}
-        className="w-full max-w-md space-y-4 rounded-xl border border-slate-200 bg-white p-6"
-      >
-        <h1 className="text-2xl font-bold text-slate-900">Create account</h1>
-
-        {isSuccess && (
-          <p
-            role="status"
-            className="rounded-md bg-green-100 p-3 text-sm text-green-900"
-          >
-            Registered successfully. OTP verification comes next.
-          </p>
-        )}
+    <AuthLayout 
+      title="Create your account"
+      subtitle={`Register with ${COMPANY} to raise and track support tickets.`}
+    >
+      <form onSubmit={onSubmit} className="space-y-4">
         {formError && (
-          <p
-            role="alert"
-            className="rounded-md bg-red-100 p-3 text-sm text-red-900"
-          >
+          <p role="alert" className="rounded-xl bg-red-100 p-3 text-sm text-red-900">
             {formError}
           </p>
         )}
 
-        {fields.map((f) => (
+        {textFields.map((f) => (
           <div key={f.name}>
-            <label
-              htmlFor={f.name}
-              className="mb-1 block text-sm font-semibold"
-            >
+            <label htmlFor={f.name} className="mb-1.5 block text-sm font-semibold">
               {f.label}
             </label>
             <input
               id={f.name}
               name={f.name}
               type={f.type}
+              autoComplete={f.auto}
               value={form[f.name]}
               onChange={onChange}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2.5"
+              className={inputClass}
             />
             {fieldErrors[f.name] && (
               <p className="mt-1 text-sm text-red-700">{fieldErrors[f.name]}</p>
@@ -107,21 +100,41 @@ export default function RegisterPage() {
           </div>
         ))}
 
+        <div className="grid gap-4 sm:grid-cols-2">
+          {passwordFields.map((f) => (
+            <div key={f.name}>
+              <label htmlFor={f.name} className="mb-1.5 block text-sm font-semibold">
+                {f.label}
+              </label>
+              <PasswordInput
+                id={f.name}
+                name={f.name}
+                value={form[f.name]}
+                onChange={onChange}
+                autoComplete="new-password"
+              />
+              {fieldErrors[f.name] && (
+                <p className="mt-1 text-sm text-red-700">{fieldErrors[f.name]}</p>
+              )}
+            </div>
+          ))}
+        </div>
+
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full rounded-lg bg-brand py-2.5 font-semibold text-white disabled:opacity-60"
+          className="w-full rounded-xl bg-brand py-3 font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
         >
-          {isLoading ? "Registering..." : "Register"}
+          {isLoading ? "Creating account..." : "Create account"}
         </button>
 
-        <p className="text-sm">
+        <p className="text-center text-sm text-slate-600">
           Already have an account?{" "}
           <Link to="/login" className="font-semibold text-brand">
             Log in
           </Link>
         </p>
       </form>
-    </div>
+    </AuthLayout>
   );
 }

@@ -11,9 +11,10 @@ export interface AuthUser {
 interface AuthState {
   user: AuthUser | null;
   accessToken: string | null;
+  isRestoring: boolean; 
 }
 
-const initialState: AuthState = { user: null, accessToken: null };
+const initialState: AuthState = { user: null, accessToken: null, isRestoring: true, };
 
 const authSlice = createSlice({
   name: "auth",

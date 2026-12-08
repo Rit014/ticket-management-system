@@ -1,0 +1,1 @@
+export const COMPANY = "Bitmax Technology Pvt. Ltd.";

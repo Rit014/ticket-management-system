@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand: #0f766e;
-  --color-sidebar: #111827;
-  --color-page: #f4f6f8;
+  --color-brand: #8a5a3b;
+  --color-brand-dark: #5c3a21;
+  --color-brand-soft: #f1e6dc;
+  --color-sidebar: #2a1f1a;
+  --color-sidebar-2: #3a2c25;
+  --color-page: #faf7f4;
 }
