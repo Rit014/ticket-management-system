@@ -22,7 +22,7 @@ export interface VerifyEmailOtpBody {
 
 export interface ResendOtpBody {
   email: string;
-  channel: "email";
+  channel: "email" | "mobile";
 }
 
 interface MessageResponse {
@@ -33,6 +33,17 @@ interface MessageResponse {
 interface SessionResponse {
   success: boolean;
   data: { accessToken: string; user: AuthUser };
+}
+
+export interface ForgotPasswordBody {
+  email: string;
+}
+
+export interface ResetPasswordBody {
+  email: string;
+  otp: string;
+  password: string;
+  confirmPassword: string;
 }
 
 export const authApi = baseApi.injectEndpoints({
@@ -84,8 +95,19 @@ export const authApi = baseApi.injectEndpoints({
       query: (body) => ({ url: "/auth/verify-email-otp", method: "POST", body }),
     }),
 
+    verifyMobileOtp: build.mutation<MessageResponse, VerifyEmailOtpBody>({
+      query: (body) => ({ url: "/auth/verify-mobile-otp", method: "POST", body }),
+    }),
+
     resendOtp: build.mutation<MessageResponse, ResendOtpBody>({
       query: (body) => ({ url: "/auth/resend-otp", method: "POST", body }),
+    }),
+    forgotPassword: build.mutation<MessageResponse, ForgotPasswordBody>({
+      query: (body) => ({ url: "/auth/forgot-password", method: "POST", body }),
+    }),
+
+    resetPassword: build.mutation<MessageResponse, ResetPasswordBody>({
+      query: (body) => ({ url: "/auth/reset-password", method: "POST", body }),
     }),
   }),
 });
@@ -97,4 +119,7 @@ export const {
   useLogoutMutation,
   useVerifyEmailOtpMutation,
   useResendOtpMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
+  useVerifyMobileOtpMutation,
 } = authApi;

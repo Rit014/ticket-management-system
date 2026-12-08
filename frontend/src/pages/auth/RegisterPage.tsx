@@ -36,10 +36,9 @@ export default function RegisterPage() {
     try {
       const email = form.email;
       await register(form).unwrap();
-      setForm(empty);
+      console.log(form)
       setForm(empty);
       sessionStorage.setItem("pendingEmail", email);
-      navigate("/verify-email", { state: { email } });
       navigate("/verify-email", { state: { email } });
     } catch (err) {
       const data = (err as ApiError).data;

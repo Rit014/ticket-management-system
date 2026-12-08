@@ -17,7 +17,16 @@ export default function LoginPage() {
       await login({ identifier, password }).unwrap();
       navigate("/dashboard");
     } catch (err) {
-      const data = (err as { data?: { message?: string } }).data;
+      const data = (
+        err as { data?: { message?: string; code?: string; email?: string } }
+      ).data;
+
+      if (data?.code === "NOT_VERIFIED" && data.email) {
+        sessionStorage.setItem("pendingEmail", data.email);
+        navigate("/verify-email", { state: { email: data.email } });
+        return;
+      }
+
       setError(data?.message ?? "Could not reach the server. Try again.");
     }
   };
@@ -60,7 +69,9 @@ export default function LoginPage() {
             className="w-full rounded-lg border border-slate-300 px-3 py-2.5"
           />
         </div>
-
+        <Link to="/forgot-password" className="block text-sm font-semibold text-brand">
+          Forgot password?
+        </Link>
         <button
           type="submit"
           disabled={isLoading}

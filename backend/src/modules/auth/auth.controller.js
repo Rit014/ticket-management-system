@@ -80,21 +80,18 @@ export const register = async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 12);
   const user = await User.create({ fullName, email, mobile, passwordHash });
 
-  let message = "Registered. A verification code was sent to your email.";
-  try {
-    const sent = await sendOtp(user, "email", "verify");
-    if (!sent.ok) message = "Registered. Request a new email code to verify.";
-  } catch (err) {
-    sendOtp(user, "email", "verify").catch((err) =>
-      console.error("Email OTP failed:", err.message),
-    );
-    const message =
-      "Registered. A verification code is being sent to your email.";
-  }
+  // Sent in the background so the reply is fast
+  sendOtp(user, "email", "verify").catch((err) =>
+    console.error("Email OTP failed:", err.message)
+  );
+  sendOtp(user, "mobile", "verify").catch((err) =>
+    console.error("Mobile OTP failed:", err.message)
+  );
 
   res.status(201).json({
     success: true,
-    message,
+    message:
+      "Registered. Verification codes are being sent to your email and mobile.",
     data: {
       id: user._id,
       fullName: user.fullName,
@@ -142,6 +139,7 @@ export const verifyEmailOtp = async (req, res) => {
     data: {
       isEmailVerified: user.isEmailVerified,
       isMobileVerified: user.isMobileVerified,
+      status: user.status,
     },
   });
 };
@@ -161,7 +159,9 @@ export const resendOtp = async (req, res) => {
   };
 
   const user = await User.findOne({ email });
-  if (!user || user.isEmailVerified) return res.json(generic);
+  const already =
+    user && (channel === "email" ? user.isEmailVerified : user.isMobileVerified);
+  if (!user || already) return res.json(generic);
 
   const result = await sendOtp(user, channel, "verify");
   if (!result.ok) {
@@ -196,6 +196,14 @@ export const login = async (req, res) => {
     return res
       .status(403)
       .json({ success: false, message: "Account is blocked" });
+  }
+
+  if (!user.isEmailVerified || !user.isMobileVerified) {
+    return res.status(403).json({
+      success: false,
+      code: "NOT_VERIFIED",
+      message: "Please verify your email and mobile number first",
+    });
   }
 
   const accessToken = await createSession(user, req, res);
@@ -257,4 +265,104 @@ export const me = async (req, res) => {
     return res.status(404).json({ success: false, message: "User not found" });
   }
   res.json({ success: true, data: publicUser(user) });
+};
+
+export const forgotPassword = async (req, res) => {
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ success: false, message: "Validation failed" });
+  }
+
+  const user = await User.findOne({ email: parsed.data.email });
+  if (user && user.status !== "blocked") {
+    // sent in the background so the reply is fast
+    sendOtp(user, "email", "reset").catch((err) =>
+      console.error("Reset OTP failed:", err.message)
+    );
+  }
+
+  // Same reply whether or not the email exists
+  res.json({
+    success: true,
+    message: "If this email is registered, a reset code has been sent.",
+  });
+};
+
+export const resetPassword = async (req, res) => {
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Validation failed",
+      errors: parsed.error.issues.map((i) => ({
+        field: i.path.join("."),
+        message: i.message,
+      })),
+    });
+  }
+  const { email, otp, password } = parsed.data;
+
+  const user = await User.findOne({ email });
+  if (!user) {
+    return res.status(400).json({ success: false, message: "Invalid or expired code" });
+  }
+
+  const result = await verifyOtp(user, "email", "reset", otp);
+  if (!result.ok) {
+    return res.status(result.status).json({
+      success: false,
+      message: result.message,
+      attemptsLeft: result.attemptsLeft,
+    });
+  }
+
+  user.passwordHash = await bcrypt.hash(password, 12);
+  await user.save();
+
+  // Log the user out everywhere
+  await RefreshToken.updateMany(
+    { user: user._id, revokedAt: null },
+    { revokedAt: new Date() }
+  );
+
+  res.json({ success: true, message: "Password updated. Please log in." });
+};
+
+export const verifyMobileOtp = async (req, res) => {
+  const parsed = verifyOtpSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ success: false, message: "Validation failed" });
+  }
+  const { email, otp } = parsed.data;
+
+  const user = await User.findOne({ email });
+  if (!user) {
+    return res.status(400).json({ success: false, message: "Invalid or expired code" });
+  }
+  if (user.isMobileVerified) {
+    return res.json({ success: true, message: "Mobile already verified" });
+  }
+
+  const result = await verifyOtp(user, "mobile", "verify", otp);
+  if (!result.ok) {
+    return res.status(result.status).json({
+      success: false,
+      message: result.message,
+      attemptsLeft: result.attemptsLeft,
+    });
+  }
+
+  user.isMobileVerified = true;
+  if (user.isEmailVerified) user.status = "active";
+  await user.save();
+
+  res.json({
+    success: true,
+    message: "Mobile verified",
+    data: {
+      isEmailVerified: user.isEmailVerified,
+      isMobileVerified: user.isMobileVerified,
+      status: user.status,
+    },
+  });
 };

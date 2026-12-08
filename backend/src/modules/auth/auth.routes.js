@@ -8,6 +8,9 @@ import {
   me,
   verifyEmailOtp,
   resendOtp,
+  forgotPassword,
+  resetPassword,
+  verifyMobileOtp
 } from "./auth.controller.js";
 import { protect } from "../middleware/auth.middleware.js";
 
@@ -27,7 +30,10 @@ const otpLimiter = rateLimit({
 
 router.post("/register", authLimiter, register);
 router.post("/login", authLimiter, login);
+router.post("/forgot-password", otpLimiter, forgotPassword);
+router.post("/reset-password", otpLimiter, resetPassword);
 router.post("/verify-email-otp", otpLimiter, verifyEmailOtp);
+router.post("/verify-mobile-otp", otpLimiter, verifyMobileOtp);
 router.post("/resend-otp", otpLimiter, resendOtp);
 router.post("/refresh-token", refresh);
 router.post("/logout", logout);

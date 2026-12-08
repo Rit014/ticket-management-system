@@ -33,7 +33,7 @@ export const verifyOtpSchema = z.object({
 
 export const resendOtpSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
-  channel: z.enum(["email"]),
+  channel: z.enum(["email", "mobile"]),
 });
 
 export const forgotPasswordSchema = z.object({

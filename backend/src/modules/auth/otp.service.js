@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { sendEmail } from "../../services/email.service.js";
 import otpChallengeModel from "./otpChallenge.model.js";
+import { sendSms } from "../../services/sms.service.js";
 
 const cfg = () => ({
   expiresMin: Number(process.env.OTP_EXPIRES_MIN || 5),
@@ -39,11 +40,12 @@ export const sendOtp = async (user, channel, purpose = "verify") => {
   doc.attempts = 0;
   await doc.save();
 
-  await sendEmail({
-    to: user.email,
-    subject: "Your verification code",
-    text: `Your code is ${code}. It expires in ${c.expiresMin} minutes. If you did not request it, ignore this email.`,
-  });
+  const text = `Your code is ${code}. It expires in ${c.expiresMin} minutes. If you did not request it, ignore this message.`;
+  if (channel === "email") {
+    await sendEmail({ to: user.email, subject: "Your verification code", text });
+  } else {
+    await sendSms({ to: user.mobile, text });
+  }
 
   return { ok: true };
 };
