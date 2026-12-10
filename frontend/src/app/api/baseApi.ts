@@ -3,6 +3,7 @@ import type { RootState } from "../store";
 
 export const baseApi = createApi({
   reducerPath: "api",
+  tagTypes: ["Notification", "Ticket"],
   baseQuery: fetchBaseQuery({
     baseUrl: "/api/v1",
     credentials: "include",

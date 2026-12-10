@@ -10,6 +10,8 @@ import NewTicketPage from "./pages/tickets/NewTicketPage";
 import TicketDetailPage from "./pages/tickets/TicketDetailPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import AppLayout from "./layouts/AppLayout";
+import NotificationsPage from "./pages/notifications/NotificationsPage";
+
 
 export default function App() {
   return (
@@ -21,6 +23,7 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
+        <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/tickets" element={<TicketsPage />} />
           <Route path="/tickets/new" element={<NewTicketPage />} />

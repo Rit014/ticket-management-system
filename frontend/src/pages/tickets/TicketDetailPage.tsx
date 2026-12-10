@@ -2,6 +2,8 @@ import { Link, useParams } from "react-router-dom";
 import { useGetTicketQuery } from "../../features/tickets/ticketApi";
 import { StatusBadge, PriorityBadge } from "../../components/Badges";
 import TicketComments from "../../components/TicketComments";
+import TicketActions from "../../components/TicketActions";
+import TicketHistory from "../../components/TicketHistory";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -25,7 +27,7 @@ export default function TicketDetailPage() {
     error.status === 404;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       <Link to="/tickets" className="text-sm font-semibold text-brand">
         &larr; Back to tickets
       </Link>
@@ -54,17 +56,22 @@ export default function TicketDetailPage() {
             <TicketComments ticketId={ticket._id} />
           </div>
 
-          <aside className="h-fit rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">Details</h2>
-            <dl className="space-y-3">
-              <Row label="Category" value={ticket.category} />
-              <Row label="Department" value={ticket.department?.name ?? "-"} />
-              <Row label="Created by" value={ticket.createdBy?.fullName ?? "-"} />
-              <Row label="Assigned to" value={ticket.assignedTo?.fullName ?? "Not assigned yet"} />
-              <Row label="Created" value={new Date(ticket.createdAt).toLocaleString()} />
-              <Row label="Last updated" value={new Date(ticket.updatedAt).toLocaleString()} />
-            </dl>
-          </aside>
+          <div className="space-y-4">
+            <aside className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+              <h2 className="mb-3 text-sm font-semibold text-slate-900">Details</h2>
+              <dl className="space-y-3">
+                <Row label="Category" value={ticket.category} />
+                <Row label="Department" value={ticket.department?.name ?? "-"} />
+                <Row label="Created by" value={ticket.createdBy?.fullName ?? "-"} />
+                <Row label="Assigned to" value={ticket.assignedTo?.fullName ?? "Not assigned yet"} />
+                <Row label="Created" value={new Date(ticket.createdAt).toLocaleString()} />
+                <Row label="Last updated" value={new Date(ticket.updatedAt).toLocaleString()} />
+              </dl>
+            </aside>
+
+            <TicketActions ticket={ticket} />
+            <TicketHistory ticketId={ticket._id} />
+          </div>
         </div>
       )}
     </div>

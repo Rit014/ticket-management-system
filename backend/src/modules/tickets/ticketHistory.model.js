@@ -5,7 +5,15 @@ const historySchema = new mongoose.Schema(
     ticket: { type: mongoose.Schema.Types.ObjectId, ref: "Ticket", required: true },
     action: {
       type: String,
-      enum: ["created", "status_changed", "assigned", "priority_changed"],
+      enum: [
+        "created",
+        "updated",
+        "status_changed",
+        "priority_changed",
+        "assigned",
+        "reassigned",
+        "archived",
+      ],
       required: true,
     },
     from: { type: String, default: null },

@@ -6,7 +6,9 @@ import cookieParser from "cookie-parser";
 import authRoutes from "./modules/auth/auth.routes.js";
 import departmentRoutes from "./modules/departments/department.routes.js";
 import ticketRoutes from "./modules/tickets/ticket.routes.js";
+import notificationRoutes from "./modules/notifications/notification.routes.js";
 import { notFound, errorHandler } from "./modules/middleware/error.middleware.js";
+import userRoutes from "./modules/users/user.route.js";
 
 const app = express();
 
@@ -23,6 +25,8 @@ app.get("/api/v1/health", (req, res) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/departments", departmentRoutes);
 app.use("/api/v1/tickets", ticketRoutes);
+app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/users", userRoutes);
 
 // These two must stay last
 app.use(notFound);
