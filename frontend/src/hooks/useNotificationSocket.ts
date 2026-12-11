@@ -13,7 +13,7 @@ export function useNotificationSocket() {
   useEffect(() => {
     if (!token) return;
 
-    const socket = io({ auth: { token } });
+   const socket = io(import.meta.env.VITE_SOCKET_URL || undefined, { auth: { token } });
 
     socket.on("notification:new", () => {
       dispatch(baseApi.util.invalidateTags(["Notification", "Ticket"]));

@@ -55,12 +55,15 @@ function BarRow({ label, value, max }: { label: string; value: number; max: numb
 
 export default function DashboardPage() {
   const user = useSelector((s: RootState) => s.auth.user);
+  const token = useSelector((s: RootState) => s.auth.accessToken);
   const firstName = user?.fullName?.split(" ")[0];
   const canSeeReports = user?.role === "admin" || user?.role === "agent";
   const isAdmin = user?.role === "admin";
 
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const range = { from: from || undefined, to: to || undefined };
 
   const stats = useGetStatisticsQuery(range);
@@ -75,6 +78,32 @@ export default function DashboardPage() {
   const cardValue = (key: (typeof cards)[number]["key"]) => {
     if (!s) return stats.isError ? "!" : "…";
     return key === "total" ? s.total : s.byStatus[key];
+  };
+
+  // The export route needs the auth header, so a plain link would not work.
+  const onExport = async () => {
+    setExporting(true);
+    setExportError(false);
+    try {
+      const qs = new URLSearchParams();
+      if (from) qs.set("from", from);
+      if (to) qs.set("to", to);
+      const res = await fetch(`/api/v1/dashboard/export?${qs}`, {
+        credentials: "include",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("export failed");
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `tickets-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -120,8 +149,24 @@ export default function DashboardPage() {
               Clear
             </button>
           )}
+          {canSeeReports && (
+            <button
+              type="button"
+              onClick={onExport}
+              disabled={exporting}
+              className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+            >
+              {exporting ? "Exporting..." : "Export CSV"}
+            </button>
+          )}
         </div>
       </div>
+
+      {exportError && (
+        <p role="alert" className="rounded-xl bg-red-100 p-3 text-sm text-red-900">
+          Export failed. Try again.
+        </p>
+      )}
 
       {stats.isError && (
         <p role="alert" className="rounded-xl bg-red-100 p-3 text-sm text-red-900">
