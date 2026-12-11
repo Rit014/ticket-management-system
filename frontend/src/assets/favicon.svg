@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Smart Tickets">
+  <rect width="64" height="64" rx="14" fill="#8F5A32"/>
+  <path fill="#FFFFFF" d="M16 20H48a4 4 0 0 1 4 4V28a4 4 0 0 0 0 8V40a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V36a4 4 0 0 0 0-8V24a4 4 0 0 1 4-4Z"/>
+  <line x1="40" y1="24" x2="40" y2="40" stroke="#8F5A32" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 3"/>
+  <rect x="19" y="26" width="15" height="3" rx="1.5" fill="#8F5A32"/>
+  <rect x="19" y="32" width="11" height="3" rx="1.5" fill="#8F5A32" opacity="0.6"/>
+  <rect x="19" y="38" width="13" height="3" rx="1.5" fill="#8F5A32" opacity="0.6"/>
+</svg>
