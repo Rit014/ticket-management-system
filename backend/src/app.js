@@ -9,9 +9,13 @@ import ticketRoutes from "./modules/tickets/ticket.routes.js";
 import notificationRoutes from "./modules/notifications/notification.routes.js";
 import { notFound, errorHandler } from "./modules/middleware/error.middleware.js";
 import userRoutes from "./modules/users/user.route.js";
+import dashboardRoutes from "./modules/dashboard/dashboard.routes.js";
+import swaggerUi from "swagger-ui-express";
+import swaggerSpec from "./docs/swagger.js";
 
 const app = express();
 
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
 app.use(cookieParser());
@@ -27,6 +31,7 @@ app.use("/api/v1/departments", departmentRoutes);
 app.use("/api/v1/tickets", ticketRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
 
 // These two must stay last
 app.use(notFound);

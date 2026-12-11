@@ -1,9 +1,13 @@
 import express from "express";
 import { protect, authorize } from "../middleware/auth.middleware.js";
-import { listAgents } from "./user.controller.js";
+import { listAgents, listUsers, updateUser } from "./user.controller.js";
 
 const router = express.Router();
 
-router.get("/agents", protect, authorize("admin"), listAgents);
+router.use(protect, authorize("admin"));
+
+router.get("/agents", listAgents);
+router.get("/", listUsers);
+router.patch("/:id", updateUser);
 
 export default router;

@@ -13,6 +13,7 @@ import {
   listComments,
   addComment,
 } from "./ticket.controller.js";
+import { uploadAttachment, listAttachments, downloadAttachment } from "./attachment.controller.js";
 
 const router = express.Router();
 
@@ -34,5 +35,8 @@ router.patch("/:id/assign", authorize("admin"), assignTicket);
 router.get("/:id/history", getHistory);
 router.get("/:id/comments", listComments);
 router.post("/:id/comments", addComment);
+router.get("/:id/attachments", listAttachments);
+router.post("/:id/attachments", uploadAttachment);
+router.get("/:id/attachments/:attId/download", downloadAttachment);
 
 export default router;

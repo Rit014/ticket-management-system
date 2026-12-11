@@ -4,6 +4,7 @@ import { StatusBadge, PriorityBadge } from "../../components/Badges";
 import TicketComments from "../../components/TicketComments";
 import TicketActions from "../../components/TicketActions";
 import TicketHistory from "../../components/TicketHistory";
+import TicketAttachments from "../../components/TicketAttachments";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -54,6 +55,7 @@ export default function TicketDetailPage() {
             </section>
 
             <TicketComments ticketId={ticket._id} />
+            <TicketAttachments ticketId={ticket._id} />
           </div>
 
           <div className="space-y-4">

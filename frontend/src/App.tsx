@@ -8,10 +8,11 @@ import DashboardPage from "./pages/dashboard/DashboardPage";
 import TicketsPage from "./pages/tickets/TicketsPage";
 import NewTicketPage from "./pages/tickets/NewTicketPage";
 import TicketDetailPage from "./pages/tickets/TicketDetailPage";
+import NotificationsPage from "./pages/notifications/NotificationsPage";
+import DepartmentsPage from "./pages/departments/DepartmentsPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import AppLayout from "./layouts/AppLayout";
-import NotificationsPage from "./pages/notifications/NotificationsPage";
-
+import UsersPage from "./pages/users/UsersPage";
 
 export default function App() {
   return (
@@ -23,11 +24,13 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-        <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/tickets" element={<TicketsPage />} />
           <Route path="/tickets/new" element={<NewTicketPage />} />
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/departments" element={<DepartmentsPage />} />
+          <Route path="/users" element={<UsersPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />

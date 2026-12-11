@@ -130,7 +130,7 @@ export const verifyEmailOtp = async (req, res) => {
   }
 
   user.isEmailVerified = true;
-  if (user.isMobileVerified) user.status = "active";
+  if (user.isMobileVerified && user.status === "pending") user.status = "active";
   await user.save();
 
   res.json({
@@ -353,7 +353,7 @@ export const verifyMobileOtp = async (req, res) => {
   }
 
   user.isMobileVerified = true;
-  if (user.isEmailVerified) user.status = "active";
+  if (user.isEmailVerified && user.status === "pending") user.status = "active";
   await user.save();
 
   res.json({

@@ -5,15 +5,15 @@ import { COMPANY } from "../config/company";
 import NotificationBell from "../components/NotificationBell";
 import { useLogoutMutation } from "../features/auth/authApi";
 import type { RootState } from "../app/store";
+import { useNotificationSocket } from "../hooks/useNotificationSocket";
 
 type Role = "admin" | "agent" | "customer";
 
 const navItems: { to: string; label: string; roles: Role[]; ready: boolean }[] = [
   { to: "/dashboard", label: "Dashboard", roles: ["admin", "agent", "customer"], ready: true },
   { to: "/tickets", label: "Tickets", roles: ["admin", "agent", "customer"], ready: true },
-  { to: "/users", label: "Users", roles: ["admin"], ready: false },
-  { to: "/departments", label: "Departments", roles: ["admin"], ready: false },
-  { to: "/reports", label: "Reports", roles: ["admin", "agent"], ready: false },
+  { to: "/users", label: "Users", roles: ["admin"], ready: true },
+  { to: "/departments", label: "Departments", roles: ["admin"], ready: true },
   { to: "/notifications", label: "Notifications", roles: ["admin", "agent", "customer"], ready: true },
 ];
 
@@ -30,6 +30,7 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const user = useSelector((s: RootState) => s.auth.user);
   const [logout, { isLoading: loggingOut }] = useLogoutMutation();
+  useNotificationSocket();
 
   const onLogout = async () => {
     await logout(); // ends the session on the server and clears the browser state
