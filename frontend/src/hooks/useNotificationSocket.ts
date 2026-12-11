@@ -4,8 +4,10 @@ import { io } from "socket.io-client";
 import { baseApi } from "../app/api/baseApi";
 import type { RootState } from "../app/store";
 
-// Opens one live connection while the user is logged in.
-// When the server pushes a notification, the bell and ticket data refresh.
+// In development, the Vite proxy forwards the connection to the backend.
+// In production, VITE_API_URL points to the backend (for example on Render).
+const SOCKET_URL = import.meta.env.VITE_API_URL || undefined;
+
 export function useNotificationSocket() {
   const dispatch = useDispatch();
   const token = useSelector((s: RootState) => s.auth.accessToken);
@@ -13,11 +15,13 @@ export function useNotificationSocket() {
   useEffect(() => {
     if (!token) return;
 
-   const socket = io(import.meta.env.VITE_SOCKET_URL || undefined, { auth: { token } });
+    const socket = io(SOCKET_URL, { auth: { token } });
 
     socket.on("notification:new", () => {
       dispatch(baseApi.util.invalidateTags(["Notification", "Ticket"]));
     });
+
+    socket.on("connect_error", (err) => console.error("Socket error:", err.message));
 
     return () => {
       socket.disconnect();
