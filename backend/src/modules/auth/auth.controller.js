@@ -16,6 +16,10 @@ import { sendOtp, verifyOtp } from "./otp.service.js";
 const hashToken = (t) => crypto.createHash("sha256").update(t).digest("hex");
 const DAYS = Number(process.env.REFRESH_TOKEN_DAYS || 7);
 
+// Mobile verification is required unless REQUIRE_MOBILE_VERIFICATION=false.
+// Turn it off only while no SMS provider is connected.
+const needsMobile = () => process.env.REQUIRE_MOBILE_VERIFICATION !== "false";
+
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
@@ -84,14 +88,17 @@ export const register = async (req, res) => {
   sendOtp(user, "email", "verify").catch((err) =>
     console.error("Email OTP failed:", err.message)
   );
-  sendOtp(user, "mobile", "verify").catch((err) =>
-    console.error("Mobile OTP failed:", err.message)
-  );
+  if (needsMobile()) {
+    sendOtp(user, "mobile", "verify").catch((err) =>
+      console.error("Mobile OTP failed:", err.message)
+    );
+  }
 
   res.status(201).json({
     success: true,
-    message:
-      "Registered. Verification codes are being sent to your email and mobile.",
+    message: needsMobile()
+      ? "Registered. Verification codes are being sent to your email and mobile."
+      : "Registered. A verification code is being sent to your email.",
     data: {
       id: user._id,
       fullName: user.fullName,
@@ -130,7 +137,9 @@ export const verifyEmailOtp = async (req, res) => {
   }
 
   user.isEmailVerified = true;
-  if (user.isMobileVerified && user.status === "pending") user.status = "active";
+  if ((!needsMobile() || user.isMobileVerified) && user.status === "pending") {
+    user.status = "active";
+  }
   await user.save();
 
   res.json({
@@ -163,7 +172,19 @@ export const resendOtp = async (req, res) => {
     user && (channel === "email" ? user.isEmailVerified : user.isMobileVerified);
   if (!user || already) return res.json(generic);
 
-  const result = await sendOtp(user, channel, "verify");
+  if (channel === "mobile" && !needsMobile()) return res.json(generic);
+
+  let result;
+  try {
+    result = await sendOtp(user, channel, "verify");
+  } catch (err) {
+    console.error("Resend OTP failed:", err.message);
+    return res.status(503).json({
+      success: false,
+      message: "Could not send the code right now. Please try again in a minute.",
+    });
+  }
+
   if (!result.ok) {
     return res
       .status(result.status)
@@ -198,11 +219,14 @@ export const login = async (req, res) => {
       .json({ success: false, message: "Account is blocked" });
   }
 
-  if (!user.isEmailVerified || !user.isMobileVerified) {
+  if (!user.isEmailVerified || (needsMobile() && !user.isMobileVerified)) {
     return res.status(403).json({
       success: false,
       code: "NOT_VERIFIED",
-      message: "Please verify your email and mobile number first",
+      email: user.email,
+      message: needsMobile()
+        ? "Please verify your email and mobile number first"
+        : "Please verify your email first",
     });
   }
 
