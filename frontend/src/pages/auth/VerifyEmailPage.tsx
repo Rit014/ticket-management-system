@@ -7,6 +7,12 @@ import {
   useResendOtpMutation,
 } from "../../features/auth/authApi";
 
+// These must match the backend settings:
+//   VITE_REQUIRE_MOBILE=false         hides the mobile step
+//   VITE_MOBILE_OTP_VIA_EMAIL=true    both codes arrive in one email
+const REQUIRE_MOBILE = import.meta.env.VITE_REQUIRE_MOBILE !== "false";
+const MOBILE_VIA_EMAIL = import.meta.env.VITE_MOBILE_OTP_VIA_EMAIL === "true";
+
 interface ApiError {
   data?: { message?: string; attemptsLeft?: number };
 }
@@ -138,21 +144,29 @@ export default function VerifyEmailPage() {
 
   if (!email) return <Navigate to="/register" replace />;
 
-  const bothDone = emailOk && mobileOk;
-  if (bothDone) sessionStorage.removeItem("pendingEmail");
+  const allDone = emailOk && (!REQUIRE_MOBILE || mobileOk);
+  if (allDone) sessionStorage.removeItem("pendingEmail");
+
+  const intro = !REQUIRE_MOBILE
+    ? "Verify your email to activate the account."
+    : MOBILE_VIA_EMAIL
+      ? "We sent one email with two codes. Enter each code in its own box."
+      : "Verify both your email and your mobile number to activate the account.";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-page p-4">
       <div className="w-full max-w-md space-y-4 rounded-xl border border-slate-200 bg-white p-6">
         <h1 className="text-2xl font-bold text-slate-900">Verify your account</h1>
-        <p className="text-sm text-slate-600">
-          Verify both your email and your mobile number to activate the account.
-        </p>
+        <p className="text-sm text-slate-600">{intro}</p>
 
         <OtpBox
           id="email-otp"
-          title="Email"
-          hint={`Code sent to ${email}. It expires in 5 minutes.`}
+          title="Email code"
+          hint={
+            MOBILE_VIA_EMAIL && REQUIRE_MOBILE
+              ? `Sent to ${email}. Use the line "Email code". It expires in 5 minutes.`
+              : `Code sent to ${email}. It expires in 5 minutes.`
+          }
           verified={emailOk}
           onVerify={async (otp) => {
             await verifyEmailOtp({ email, otp }).unwrap();
@@ -163,21 +177,27 @@ export default function VerifyEmailPage() {
           }}
         />
 
-        <OtpBox
-          id="mobile-otp"
-          title="Mobile"
-          hint="Code sent to your mobile number. It expires in 5 minutes."
-          verified={mobileOk}
-          onVerify={async (otp) => {
-            await verifyMobileOtp({ email, otp }).unwrap();
-            setMobileOk(true);
-          }}
-          onResend={async () => {
-            await resendOtp({ email, channel: "mobile" }).unwrap();
-          }}
-        />
+        {REQUIRE_MOBILE && (
+          <OtpBox
+            id="mobile-otp"
+            title="Mobile code"
+            hint={
+              MOBILE_VIA_EMAIL
+                ? `Sent to ${email} in the same email. Use the line "Mobile code". It expires in 5 minutes.`
+                : "Code sent to your mobile number. It expires in 5 minutes."
+            }
+            verified={mobileOk}
+            onVerify={async (otp) => {
+              await verifyMobileOtp({ email, otp }).unwrap();
+              setMobileOk(true);
+            }}
+            onResend={async () => {
+              await resendOtp({ email, channel: "mobile" }).unwrap();
+            }}
+          />
+        )}
 
-        {bothDone && (
+        {allDone && (
           <div className="space-y-2">
             <p role="status" className="rounded-md bg-green-100 p-3 text-sm text-green-900">
               Your account is active.
