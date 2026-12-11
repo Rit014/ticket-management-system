@@ -11,7 +11,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
 } from "./auth.validation.js";
-import { sendOtp, verifyOtp } from "./otp.service.js";
+import { sendOtp, sendOtpsByEmail, verifyOtp } from "./otp.service.js";
 
 const hashToken = (t) => crypto.createHash("sha256").update(t).digest("hex");
 const DAYS = Number(process.env.REFRESH_TOKEN_DAYS || 7);
@@ -19,6 +19,9 @@ const DAYS = Number(process.env.REFRESH_TOKEN_DAYS || 7);
 // Mobile verification is required unless REQUIRE_MOBILE_VERIFICATION=false.
 // Turn it off only while no SMS provider is connected.
 const needsMobile = () => process.env.REQUIRE_MOBILE_VERIFICATION !== "false";
+
+// While there is no SMS provider, the mobile code can travel in the same email.
+const mobileByEmail = () => process.env.MOBILE_OTP_VIA_EMAIL === "true";
 
 const cookieOptions = {
   httpOnly: true,
@@ -85,20 +88,29 @@ export const register = async (req, res) => {
   const user = await User.create({ fullName, email, mobile, passwordHash });
 
   // Sent in the background so the reply is fast
-  sendOtp(user, "email", "verify").catch((err) =>
-    console.error("Email OTP failed:", err.message)
-  );
-  if (needsMobile()) {
-    sendOtp(user, "mobile", "verify").catch((err) =>
-      console.error("Mobile OTP failed:", err.message)
+  if (needsMobile() && mobileByEmail()) {
+    // One email that carries both codes
+    sendOtpsByEmail(user, ["email", "mobile"]).catch((err) =>
+      console.error("OTP email failed:", err.message)
     );
+  } else {
+    sendOtp(user, "email", "verify").catch((err) =>
+      console.error("Email OTP failed:", err.message)
+    );
+    if (needsMobile()) {
+      sendOtp(user, "mobile", "verify").catch((err) =>
+        console.error("Mobile OTP failed:", err.message)
+      );
+    }
   }
 
   res.status(201).json({
     success: true,
-    message: needsMobile()
-      ? "Registered. Verification codes are being sent to your email and mobile."
-      : "Registered. A verification code is being sent to your email.",
+    message: !needsMobile()
+      ? "Registered. A verification code is being sent to your email."
+      : mobileByEmail()
+        ? "Registered. Both verification codes are being sent to your email."
+        : "Registered. Verification codes are being sent to your email and mobile.",
     data: {
       id: user._id,
       fullName: user.fullName,
@@ -176,7 +188,15 @@ export const resendOtp = async (req, res) => {
 
   let result;
   try {
-    result = await sendOtp(user, channel, "verify");
+    if (needsMobile() && mobileByEmail()) {
+      // Send every code the user still needs, in one email
+      const channels = [];
+      if (!user.isEmailVerified) channels.push("email");
+      if (!user.isMobileVerified) channels.push("mobile");
+      result = await sendOtpsByEmail(user, channels);
+    } else {
+      result = await sendOtp(user, channel, "verify");
+    }
   } catch (err) {
     console.error("Resend OTP failed:", err.message);
     return res.status(503).json({
