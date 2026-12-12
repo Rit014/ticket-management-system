@@ -488,7 +488,7 @@ export const addComment = async (req, res) => {
   const isInternal = comment.visibility === "internal";
   const recipients = isInternal
     ? [ticket.assignedTo, ...(await getAdminIds())]
-    : [ticket.createdBy, ticket.assignedTo, ...(ticket.assignedTo ? [] : adminIds)];
+    : [ticket.createdBy, ticket.assignedTo];
 
   await safeNotify(
     recipients,
